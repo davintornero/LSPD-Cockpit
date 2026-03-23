@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>VANGUARD.OS | LSPD Unified Portal</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        :root {
+            --bg-body: #0f172a; /* Deep Navy */
+            --bg-sidebar: #020617; 
+            --bg-card: #1e293b;
+            --border: #334155;
+            --accent: #1d4ed8;
+            --accent-light: #3b82f6;
+            --text-main: #94a3b8;
+            --text-bright: #f8fafc;
+            --gold: #eab308;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        body { font-family: 'Inter', sans-serif; background: var(--bg-body); color: var(--text-main); margin: 0; display: flex; height: 100vh; overflow: hidden; }
+
+        /* --- LOGIN --- */
+        #login-overlay { position: fixed; inset: 0; background: radial-gradient(circle, #1e293b 0%, #020617 100%); z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .login-card { background: var(--bg-card); padding: 45px; border-radius: 12px; border: 1px solid var(--accent); width: 380px; text-align: center; box-shadow: 0 0 50px rgba(29, 78, 216, 0.4); }
+        .pw-wrap { position: relative; width: 100%; margin-bottom: 20px; }
+        .eye-btn { position: absolute; right: 12px; top: 12px; cursor: pointer; color: #444; }
+
+        /* --- SIDEBAR --- */
+        .sidebar { width: 280px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+        .logo-area { padding: 30px; border-bottom: 1px solid var(--border); text-align: center; font-weight: bold; color: white; letter-spacing: 3px; font-size: 20px; }
+        .logo-area span { color: var(--accent-light); }
+        .nav-label { font-size: 10px; color: #475569; font-weight: 800; text-transform: uppercase; padding: 25px 25px 5px; letter-spacing: 1px; }
+        .nav-item { padding: 12px 25px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-main); border-left: 3px solid transparent; transition: 0.2s; }
+        .nav-item:hover { background: #1e293b; color: white; }
+        .nav-active { background: #1e293b; color: white; border-left-color: var(--accent-light); }
+
+        /* --- CONTENT --- */
+        .main { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .top-bar { height: 70px; background: #0f172a; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 35px; }
+        .content { flex-grow: 1; padding: 30px; overflow-y: auto; }
+        .section-content { display: none; }
+        .active { display: block; }
+
+        /* --- DASHBOARD DESIGN (BILD 1) --- */
+        .profile-layout { display: grid; grid-template-columns: 340px 1fr; gap: 30px; }
+        .p-sidebar { background: #1e293b; border-radius: 8px; padding: 35px; border: 1px solid var(--border); }
+        .p-avatar { width: 120px; height: 120px; background: var(--accent); border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: white; font-weight: bold; border: 5px solid #0f172a; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .p-details { text-align: center; }
+        .p-name { font-size: 24px; color: white; font-weight: bold; margin-bottom: 5px; }
+        .p-rank-tag { background: #0f172a; border: 1px solid var(--border); padding: 4px 12px; border-radius: 4px; font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+        .p-dn-tag { color: var(--accent-light); font-weight: bold; display: block; margin-top: 10px; font-size: 16px; }
+
+        .p-stats-list { margin-top: 30px; border-top: 1px solid var(--border); padding-top: 20px; }
+        .p-stat-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13px; }
+
+        .banner-alert { background: rgba(234, 179, 8, 0.1); border: 1px solid var(--gold); color: var(--gold); padding: 15px; border-radius: 6px; display: flex; align-items: center; gap: 15px; margin-bottom: 25px; }
+        .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .quick-card { background: #1e293b; border: 1px solid var(--border); padding: 20px; border-radius: 8px; text-align: center; }
+        .quick-icon { font-size: 24px; margin-bottom: 10px; display: block; }
+
+        /* --- DISPATCH --- */
+        .dispatch-grid { display: grid; grid-template-columns: 300px 1fr 320px; gap: 20px; }
+        .scroll-box { background: #020617; border: 1px solid var(--border); border-radius: 8px; padding: 15px; min-height: 550px; overflow-y: auto; }
+        .off-item { background: #1e293b; padding: 12px; margin-bottom: 10px; border-radius: 6px; cursor: grab; font-size: 12px; color: white; border: 1px solid transparent; display: flex; align-items: center; gap: 10px; }
+        .off-item:hover { border-color: var(--accent-light); }
+
+        /* --- RECHTEVERWALTUNG --- */
+        .perm-table { width: 100%; border-collapse: collapse; background: #020617; border-radius: 8px; overflow: hidden; }
+        .perm-table th { padding: 15px; text-align: left; background: var(--accent); color: white; font-size: 11px; text-transform: uppercase; }
+        .perm-table td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
+
+        /* --- INPUTS & BUTTONS --- */
+        input, select, textarea { width: 100%; padding: 14px; background: #020617; border: 1px solid var(--border); color: white; border-radius: 6px; margin-bottom: 15px; box-sizing: border-box; }
+        .btn-prime { background: var(--accent); color: white; border: none; padding: 14px; border-radius: 6px; cursor: pointer; font-weight: bold; text-transform: uppercase; width: 100%; transition: 0.2s; }
+        .btn-prime:hover { background: var(--accent-light); }
+        .btn-copy { background: var(--gold); color: black; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 10px; }
+    </style>
+</head>
+<body onload="initFirebase()">
+
+    <div id="login-overlay">
+        <div class="login-card">
+            <h2 style="color:white; margin-bottom:5px; letter-spacing: 2px;">VANGUARD<span>.OS</span></h2>
+            <p style="font-size:11px; color:var(--text-main); margin-bottom:35px;">LSPD CLOCK-IN SYSTEM</p>
+            <input type="text" id="login-dn" placeholder="USER ODER DN">
+            <div class="pw-wrap">
+                <input type="password" id="login-pw" placeholder="PASSWORT" onkeydown="if(event.key==='Enter') attemptLogin()">
+                <span class="eye-btn" onclick="togglePass()">👁️</span>
+            </div>
+            <button class="btn-prime" onclick="attemptLogin()">SYSTEMZUGRIFF</button>
+            <p id="login-err" style="color:var(--danger); font-size:11px; margin-top:15px; display:none;">Login fehlgeschlagen.</p>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="logo-area">LSPD<span>.cloud</span></div>
+        
+        <div class="nav-label">Persönlich</div>
+        <div class="nav-item nav-active" data-perm="dashboard" onclick="showTab(this, 'dashboard')">🏠 Dashboard</div>
+        <div class="nav-item" data-perm="profile" onclick="showTab(this, 'profile')">👤 Mein Profil</div>
+        
+        <div class="nav-label">Zentrale</div>
+        <div class="nav-item" data-perm="dispatch" onclick="showTab(this, 'dispatch')">📡 Dispatch Console</div>
+        
+        <div class="nav-label" id="label-admin" style="display:none;">Administration</div>
+        <div id="admin-nav" style="display:none;">
+            <div class="nav-item" onclick="showTab(this, 'users')">👥 Personalverwaltung</div>
+            <div class="nav-item" onclick="showTab(this, 'leitung')">🛡️ Account-Management</div>
+            <div class="nav-item" onclick="showTab(this, 'rechte')">🔑 Rechteverwaltung</div>
+            <div class="nav-item" onclick="showTab(this, 'logs')">📊 System-Logs</div>
+        </div>
+        
+        <div class="nav-item" onclick="logout()" style="color:var(--danger); margin-top:auto; padding:20px; border-top:1px solid var(--border);">🚪 Abmelden</div>
+    </div>
+
+    <div class="main">
+        <div class="top-bar">
+            <div id="welcome-msg" style="font-weight:bold; color:white;">Status: Offline</div>
+            <div id="clock" style="color:var(--accent-light); font-weight:bold;">00:00:00</div>
+        </div>
+
+        <div class="content">
+            
+            <div id="dashboard" class="section-content active">
+                <div class="profile-layout">
+                    <div class="p-sidebar">
+                        <div class="p-avatar" id="p-init">??</div>
+                        <div class="p-details">
+                            <div class="p-name" id="p-fullname">-</div>
+                            <span class="p-rank-tag" id="p-rank-disp">-</span>
+                            <span class="p-dn-tag" id="p-dn-disp">-</span>
+                        </div>
+                        <div class="p-stats-list">
+                            <div class="p-stat-row"><span>📞 Telefon:</span> <strong>555</strong></div>
+                            <div class="p-stat-row"><span>Division:</span> <strong id="p-div">Patrol</strong></div>
+                            <div class="p-stat-row"><span>Status:</span> <strong style="color:var(--success)">AKTIV</strong></div>
+                        </div>
+                    </div>
+                    <div>
+                        <h1>Schnellübersicht</h1>
+                        <div class="banner-alert">
+                            <span style="font-size:24px;">⏳</span>
+                            <div><strong>PROBEZEIT AKTIV</strong><br><small>Endet automatisch in 14 Tagen.</small></div>
+                        </div>
+                        <div class="quick-grid">
+                            <div class="quick-card"><span class="quick-icon">📅</span><small>Dienstzeit</small><br><strong>8 Tage</strong></div>
+                            <div class="quick-card"><span class="quick-icon">🕒</span><small>Stunden</small><br><strong id="p-time-disp">0h</strong></div>
+                            <div class="quick-card"><span class="quick-icon">📋</span><small>Berichte</small><br><strong>0</strong></div>
+                            <div class="quick-card"><span class="quick-icon">🔍</span><small>Ermittlungen</small><br><strong>0</strong></div>
+                        </div>
+                        <div class="card" style="margin-top:30px;">
+                            <h3>Persönliche Notizen</h3>
+                            <textarea id="p-notes" onkeyup="savePersonalNotes()" style="height:250px; background:#020617; border:1px solid var(--border);"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="rechte" class="section-content">
+                <h1>🔑 Rechteverwaltung</h1>
+                <div class="card">
+                    <table class="perm-table">
+                        <thead><tr id="perm-header"><th>Modul</th></tr></thead>
+                        <tbody id="perm-body"></tbody>
+                    </table>
+                    <button class="btn-prime" style="width:auto; margin-top:20px; padding:12px 30px;" onclick="savePerms()">Rechte Speichern</button>
+                </div>
+            </div>
+
+            <div id="users" class="section-content">
+                <h1>Personalverwaltung</h1>
+                <div class="card"><div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:15px;"><input type="text" id="u-fn" placeholder="Vorname"><input type="text" id="u-ln" placeholder="Nachname"><input type="text" id="u-dn" placeholder="DN"><button class="btn-prime" onclick="regOff()">Einstellen</button></div></div>
+                <div class="card"><table class="log-table" style="width:100%;"><thead><tr><th>DN</th><th>Name</th><th>Rang</th><th>Aktion</th></tr></thead><tbody id="user-manage-tbody"></tbody></table></div>
+            </div>
+
+            <div id="leitung" class="section-content">
+                <h1>Account-Management</h1>
+                <div class="card"><table class="log-table" style="width:100%;"><thead><tr><th>Name</th><th>User</th><th>PW</th><th>Aktion</th></tr></thead><tbody id="admin-table-body"></tbody></table></div>
+            </div>
+
+            <div id="dispatch" class="section-content">
+                <div class="dispatch-grid">
+                    <div class="column"><div class="card"><h4>👥 Verfügbar</h4><div id="avail-zone" class="scroll-box"></div></div></div>
+                    <div class="column"><div id="unit-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:15px;"></div><button class="btn-prime" onclick="addUnit()" style="margin-top:15px;">+ Einheit</button></div>
+                    <div class="column"><div class="card"><h4>🏢 Innendienst</h4><div id="station-list" style="min-height:150px; display:flex; flex-direction:column; gap:8px;"></div></div></div>
+                </div>
+            </div>
+
+            <div id="logs" class="section-content"><h1>System-Logs</h1><div class="card"><table class="log-table" style="width:100%;"><tbody id="log-body"></tbody></table></div></div>
+        </div>
+    </div>
+
+<script>
+    // --- DEINE FIREBASE KONFIGURATION ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyAuoynEA_xywOYR93UCt2duBGx5cUAZW-8",
+      authDomain: "lspd-cockpit.firebaseapp.com",
+      databaseURL: "https://lspd-cockpit-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lspd-cockpit",
+      storageBucket: "lspd-cockpit.firebasestorage.app",
+      messagingSenderId: "649989407993",
+      appId: "1:649989407993:web:fe4571b51b724431960e28"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const RANKS = ["01 | Police Trainee", "02 | Police Officer", "13 | Chief of Police"];
+    const MODS = { dashboard: "Dashboard", profile: "Profil", dispatch: "Dispatch", users: "Personal", leitung: "Accounts", rechte: "Rechte", logs: "Logs" };
+    let currentUser = null; let officers = []; let perms = {}; let logs = [];
+
+    function initFirebase() {
+        // Sync Officers
+        db.ref('officers').on('value', snap => {
+            officers = snap.val() ? Object.values(snap.val()) : [];
+            if(!officers.find(o => o.dn === 'admin')) {
+                db.ref('officers/admin-fixed').set({ fn: "Dero", ln: "Luciano", dn: "admin", user: "admin", pw: "admin123", rank: "13 | Chief of Police", id: "admin-fixed" });
+            }
+            refreshAll();
+        });
+
+        // Sync Perms
+        db.ref('perms').on('value', snap => {
+            perms = snap.val() || {};
+            if(currentUser) applyPerms(currentUser.rank);
+            renderPermMatrix();
+        });
+
+        // Sync Logs
+        db.ref('logs').limitToLast(100).on('value', snap => {
+            logs = snap.val() ? Object.values(snap.val()).reverse() : [];
+            renderLogs();
+        });
+
+        setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }, 1000);
+    }
+
+    function attemptLogin() {
+        const dn = document.getElementById('login-dn').value.toLowerCase();
+        const pw = document.getElementById('login-pw').value;
+        const u = officers.find(o => (o.dn === dn || o.user === dn) && o.pw === pw);
+        if(u) {
+            currentUser = u;
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('welcome-msg').innerText = `Officer: ${u.fn} ${u.ln}`;
+            document.getElementById('p-fullname').innerText = u.fn + " " + u.ln;
+            document.getElementById('p-rank-disp').innerText = u.rank;
+            document.getElementById('p-dn-disp').innerText = u.dn;
+            document.getElementById('p-init').innerText = (u.fn[0] + u.ln[0]).toUpperCase();
+            document.getElementById('p-notes').value = localStorage.getItem('n_' + u.dn) || "";
+            
+            if(u.rank.includes("Chief")) {
+                document.getElementById('admin-nav').style.display = 'block';
+                document.getElementById('label-admin').style.display = 'block';
+            }
+            applyPerms(u.rank);
+            addLog(u.dn + " " + u.ln, "SYSTEM-LOGIN");
+            showTab(null, 'dashboard');
+        } else { document.getElementById('login-err').style.display = 'block'; }
+    }
+
+    function applyPerms(rank) {
+        const allowed = perms[rank] || ["dashboard", "profile", "dispatch"];
+        document.querySelectorAll('.nav-item').forEach(item => {
+            const p = item.getAttribute('data-perm');
+            if(p && !allowed.includes(p)) item.style.display = 'none'; else item.style.display = 'flex';
+        });
+    }
+
+    function renderPermMatrix() {
+        const head = document.getElementById('perm-header'); const body = document.getElementById('perm-body');
+        head.innerHTML = '<th>Modul</th>' + RANKS.map(r => `<th style="font-size:9px;">${r}</th>`).join('');
+        body.innerHTML = Object.keys(MODS).map(m => `<tr><td>${MODS[m]}</td>${RANKS.map(r => `<td><input type="checkbox" class="p-cb" data-rank="${r}" data-mod="${m}" ${(perms[r]||[]).includes(m)?'checked':''}></td>`).join('')}</tr>`).join('');
+    }
+
+    function savePerms() {
+        const newP = {}; RANKS.forEach(r => newP[r] = []);
+        document.querySelectorAll('.p-cb').forEach(cb => { if(cb.checked) newP[cb.getAttribute('data-rank')].push(cb.getAttribute('data-mod')); });
+        db.ref('perms').set(newP); alert("Rechte global gespeichert!");
+    }
+
+    function regOff() {
+        const fn = document.getElementById('u-fn').value, ln = document.getElementById('u-ln').value, dn = document.getElementById('u-dn').value;
+        if(!dn || !ln) return; const id = 'o-'+Date.now();
+        db.ref('officers/'+id).set({ fn, ln, dn, rank: RANKS[0], id, user: null, pw: null });
+        addLog(dn + " " + ln, "EINSTELLUNG");
+    }
+
+    function generateCreds(id) {
+        const o = officers.find(x => x.id === id);
+        db.ref('officers/'+id).update({ user: (o.fn + "_" + o.ln).toLowerCase(), pw: Math.random().toString(36).slice(-8) });
+    }
+
+    function addLog(off, act) { db.ref('logs').push({ t: new Date().toLocaleString(), off, act }); }
+
+    function refreshAll() {
+        document.getElementById('avail-zone').innerHTML = ""; document.getElementById('admin-table-body').innerHTML = ""; document.getElementById('user-manage-tbody').innerHTML = "";
+        officers.forEach(o => {
+            const d = document.createElement('div'); d.className = 'off-item'; d.innerHTML = `<strong>${o.dn}</strong> ${o.fn} ${o.ln}`;
+            document.getElementById('avail-zone').appendChild(d);
+            const mRow = document.getElementById('user-manage-tbody').insertRow();
+            mRow.innerHTML = `<td>${o.dn}</td><td>${o.fn} ${o.ln}</td><td><small>${o.rank}</small></td><td><button onclick="db.ref('officers/${o.id}').remove()">X</button></td>`;
+            const row = document.getElementById('admin-table-body').insertRow();
+            row.innerHTML = `<td>${o.fn} ${o.ln}</td><td>${o.user || '-'}</td><td>${o.pw || '-'}</td><td><button class="btn-copy" onclick="generateCreds('${o.id}')">GEN</button></td>`;
+        });
+    }
+
+    function renderLogs() { document.getElementById('log-body').innerHTML = logs.map(l => `<tr><td>${l.t}</td><td><strong>${l.off}</strong></td><td>${l.act}</td></tr>`).join(''); }
+    function logout() { location.reload(); }
+    function savePersonalNotes() { if(currentUser) localStorage.setItem('n_' + currentUser.dn, document.getElementById('p-notes').value); }
+    function togglePass() { const p = document.getElementById('login-pw'); p.type = p.type === 'password' ? 'text' : 'password'; }
+    function showTab(btn, id) { document.querySelectorAll('.section-content').forEach(s => s.classList.remove('active')); if(btn) { document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('nav-active')); btn.classList.add('nav-active'); } document.getElementById(id).classList.add('active'); }
+</script>
+</body>
+</html>
